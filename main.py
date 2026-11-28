@@ -1,30 +1,20 @@
-# wifi r3 — single-word gate, minimal assert style
-import json, os
+import json, os, pathlib
 
-WORD_CAP = 20
+MAX = 20
+HERE = pathlib.Path(__file__).resolve().parent
+SRC = HERE / "entry.txt"
 
-
-def pick_word():
-    here = os.path.abspath(os.path.dirname(__file__))
-    handle = open(os.path.join(here, "entry.txt"), encoding="utf-8")
-    word = handle.read().strip()
-    handle.close()
-    assert word, "entry empty"
-    return word
-
-
-def ship(word):
-    folder = os.environ.get("MAKEFUN_OUTPUT_DIR") or "out"
-    os.makedirs(folder, exist_ok=True)
-    open(os.path.join(folder, "entry.txt"), "w", encoding="utf-8").write(word)
-
-
-def main():
-    w = pick_word()
-    ship(w)
-    ok = len(w) <= WORD_CAP and " " not in w
-    print(json.dumps({"word": w, "chars": len(w), "ships": ok}))
-
+def relay():
+    raw = SRC.read_bytes()
+    word = raw.decode("utf-8").strip()
+    if any(ch.isspace() for ch in word):
+        return {"wifi_word": None, "signal": "dropped", "why": "single word only"}
+    if not word or len(word) > MAX:
+        return {"wifi_word": None, "signal": "dropped", "why": "length 1..%d required" % MAX}
+    dest = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "entry.txt").write_bytes(word.encode("utf-8"))
+    return {"wifi_word": word, "signal": "full_bars", "chars": len(word)}
 
 if __name__ == "__main__":
-    main()
+    print(json.dumps(relay()))
